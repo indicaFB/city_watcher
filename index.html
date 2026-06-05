@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>City Watcher v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242736;
+    --border: #2e3147;
+    --text: #e2e8f0;
+    --text-muted: #8892a4;
+    --accent: #6366f1;
+    --accent-hover: #7c7ff5;
+    --red: #ef4444;
+    --orange: #f97316;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --radius: 4px;
+    --font: 'Roboto', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Roboto Mono', 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+  a { color: var(--accent); text-decoration: none; }
+
+  /* Layout */
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* Header — Material AppBar */
+  .header {
+    background: var(--surface);
+    box-shadow: 0 2px 4px rgba(0,0,0,.5);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    height: 56px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .header h1 { font-size: 20px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 8px; letter-spacing: .15px; }
+  .header h1 span { color: var(--accent); }
+
+  /* Tabs — Material style */
+  .tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 16px; flex-shrink: 0; }
+  .tab { padding: 14px 20px; font-size: 14px; font-weight: 500; letter-spacing: .5px; color: var(--text-muted); cursor: pointer; border-bottom: 3px solid transparent; transition: all .2s; user-select: none; text-transform: uppercase; }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,.03); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Content */
+  .content { flex: 1; overflow-y: auto; padding: 24px; }
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  /* Cards — Material elevation dp2 */
+  .card {
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 1px 2px rgba(0,0,0,.24);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title { font-size: 14px; font-weight: 500; margin-bottom: 14px; color: var(--text); letter-spacing: .1px; }
+
+  /* Forms */
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+  input[type=text], input[type=number], select { width: 100%; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: 14px; outline: none; transition: border-color .15s; font-family: var(--font); }
+  input[type=text]:focus, input[type=number]:focus, select:focus { border-color: var(--accent); }
+  input[type=text]::placeholder { color: var(--text-muted); }
+
+  /* Buttons — Material style */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 16px; height: 36px;
+    border-radius: var(--radius);
+    font-size: 13px; font-weight: 500; font-family: var(--font);
+    letter-spacing: .5px; text-transform: uppercase;
+    border: none; cursor: pointer;
+    transition: box-shadow .2s, background .15s;
+    position: relative; overflow: hidden;
+    user-select: none;
+  }
+  /* Ripple effect */
+  .btn::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(255,255,255,0);
+    transition: background .15s;
+  }
+  .btn:active::after { background: rgba(255,255,255,.12); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { box-shadow: 0 2px 6px rgba(99,102,241,.5); background: var(--accent-hover); }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger:hover { box-shadow: 0 2px 6px rgba(239,68,68,.4); background: #dc2626; }
+  .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-success { background: var(--green); color: #0f1117; }
+  .btn-success:hover { box-shadow: 0 2px 6px rgba(34,197,94,.4); }
+  .btn-sm { padding: 0 10px; height: 28px; font-size: 12px; }
+  .btn:disabled { opacity: .38; cursor: default; box-shadow: none; }
+
+  /* Grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Sessions list */
+  .session-list { display: flex; flex-direction: column; gap: 8px; }
+  .session-item {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer;
+    transition: box-shadow .2s;
+    box-shadow: 0 1px 2px rgba(0,0,0,.3);
+  }
+  .session-item:hover { box-shadow: 0 4px 8px rgba(0,0,0,.4); }
+  .session-item.selected { box-shadow: 0 0 0 2px var(--accent), 0 4px 8px rgba(0,0,0,.4); }
+  .session-item .sname { font-weight: 500; font-size: 14px; }
+  .session-item .scity { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .session-item .smeta { font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 10px; }
+  .session-item .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .session-item .sdot.inactive { background: var(--text-muted); }
+  .session-item .sactions { margin-left: auto; display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* Config header */
+  .cfg-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .cfg-title { font-size: 22px; font-weight: 500; color: var(--text); flex: 1; }
+
+  /* Chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); border-radius: 100px; padding: 4px 10px; font-size: 12px; }
+  .chip-remove { cursor: pointer; color: var(--text-muted); font-size: 14px; line-height: 1; }
+  .chip-remove:hover { color: var(--red); }
+  .chip-filter { cursor: pointer; }
+  .chip-filter.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Feed list */
+  .feed-list { display: flex; flex-direction: column; gap: 6px; }
+  .feed-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .feed-item .fname { flex: 1; }
+  .feed-url { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+  .feed-status { font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+  .feed-status.ok { background: rgba(34,197,94,.15); color: var(--green); }
+  .feed-status.err { background: rgba(239,68,68,.15); color: var(--red); }
+
+  /* Console */
+  .console { background: #0a0c12; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; font-family: var(--font-mono); font-size: 12px; height: 340px; overflow-y: auto; }
+  .console .log { color: var(--text-muted); }
+  .console .alert-line { color: var(--green); }
+  .console .error-line { color: var(--red); }
+  .console .progress-line { color: var(--yellow); }
+
+  /* Stats bar */
+  .stats-bar { display: flex; gap: 16px; margin-bottom: 16px; }
+  .stat { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.4); border-radius: 8px; padding: 16px; flex: 1; text-align: center; }
+  .stat .val { font-size: 28px; font-weight: 700; }
+  .stat .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+
+  /* Alert cards */
+  .alerts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .alert-card { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.4); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; transition: box-shadow .2s; }
+  .alert-card:hover { box-shadow: 0 4px 8px rgba(0,0,0,.5); }
+  .alert-header { display: flex; align-items: flex-start; gap: 10px; }
+  .badge-criticite { flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .badge-criticite.red { background: rgba(239,68,68,.2); color: var(--red); border: 2px solid var(--red); }
+  .badge-criticite.orange { background: rgba(249,115,22,.2); color: var(--orange); border: 2px solid var(--orange); }
+  .badge-criticite.green { background: rgba(34,197,94,.2); color: var(--green); border: 2px solid var(--green); }
+  .alert-title { font-size: 13px; font-weight: 500; line-height: 1.4; flex: 1; }
+  .alert-title a { color: var(--text); }
+  .alert-title a:hover { color: var(--accent); }
+  .alert-summary { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+  .alert-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--border); color: var(--text-muted); }
+  .tag.category { background: rgba(99,102,241,.15); color: var(--accent); border-color: rgba(99,102,241,.3); }
+  /* Scores 5D inline */
+  .scores-5d { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; font-family: var(--font-mono); }
+  .score-pill { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .score-pill .slabel { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
+  .score-pill .sval { font-weight: 700; font-size: 13px; }
+  .sval.sc-red { color: var(--red); }
+  .sval.sc-orange { color: var(--orange); }
+  .sval.sc-yellow { color: var(--yellow); }
+  .sval.sc-green { color: var(--green); }
+  .sval.sc-muted { color: var(--text-muted); }
+  .alert-actions { display: flex; gap: 6px; align-items: center; margin-top: auto; }
+  .alert-justification { font-size: 11px; color: var(--text-muted); font-style: italic; border-left: 2px solid var(--border); padding-left: 8px; }
+
+  /* Filter bar */
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filter-bar label { font-size: 12px; color: var(--text-muted); }
+
+  /* Utility */
+  .mt8 { margin-top: 8px; }
+  .mt16 { margin-top: 16px; }
+  .flex { display: flex; }
+  .gap8 { gap: 8px; }
+  .flex-1 { flex: 1; }
+  .text-muted { color: var(--text-muted); font-size: 12px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .empty-state { text-align: center; padding: 48px; color: var(--text-muted); }
+  .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+
+  /* Toast */
+  .toast-container { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 1000; }
+  .toast { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; font-size: 13px; animation: slide-in .2s ease; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  .toast.success { border-left: 3px solid var(--green); }
+  .toast.error { border-left: 3px solid var(--red); }
+  @keyframes slide-in { from { transform: translateX(100px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 500; }
+  .modal-overlay.hidden { display: none; }
+  .modal { background: var(--surface); border-radius: 8px; padding: 24px; width: 480px; max-width: 95vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+  .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 18px; }
+  .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .badge-scored { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(99,102,241,.15); color: var(--accent); border: 1px solid rgba(99,102,241,.3); }
+  .badge-fallback { background: rgba(239,68,68,.1); color: var(--red); border-color: rgba(239,68,68,.2); }
+
+  /* Countdown badge */
+  .countdown-badge { font-size: 11px; color: var(--accent); background: rgba(99,102,241,.1); border-radius: 100px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header — Material AppBar sans toggle session -->
+  <div class="header">
+    <h1>🏙 City <span>Watcher</span> v2</h1>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('tab-sessions')">Sessions</div>
+    <div class="tab" onclick="showTab('tab-config')">Configuration</div>
+    <div class="tab" onclick="showTab('tab-run')">Exécuter</div>
+    <div class="tab" onclick="showTab('tab-results')">Résultats</div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- ── TAB 1 : Sessions ──────────────────────────── -->
+    <div class="pane active" id="tab-sessions">
+      <div class="grid-2">
+        <!-- Left: list -->
+        <div>
+          <div class="card">
+            <div class="card-title">Sessions existantes</div>
+            <div class="session-list" id="sessionList">
+              <div class="empty-state"><div class="icon">📂</div>Aucune session</div>
+            </div>
+          </div>
+        </div>
+        <!-- Right: create -->
+        <div>
+          <div class="card">
+            <div class="card-title">Nouvelle session</div>
+            <div class="field">
+              <label>Code postal</label>
+              <div class="flex gap8">
+                <input type="text" id="newPostal" placeholder="ex: 60500" maxlength="10" style="flex:1">
+                <button class="btn btn-ghost btn-sm" onclick="lookupCity()">🔍 Rechercher</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Commune</label>
+              <select id="newCitySelect" onchange="onCitySelected(this.value)">
+                <option value="">— entrer un code postal —</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Nom de session</label>
+              <input type="text" id="newName" placeholder="ex: lamorlaye">
+            </div>
+            <div class="field">
+              <label>Département</label>
+              <input type="text" id="newDept" placeholder="ex: 60" maxlength="3" readonly style="opacity:.7">
+            </div>
+            <div class="field">
+              <label>Intervalle (minutes)</label>
+              <input type="number" id="newInterval" value="30" min="5" max="1440">
+            </div>
+            <button class="btn btn-primary" onclick="createSession()" style="width:100%">＋ Créer la session</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB 2 : Configuration ─────────────────────── -->
+    <div class="pane" id="tab-config">
+      <div id="configNoSession" class="empty-state">
+        <div class="icon">⚙️</div>
+        Sélectionnez une session
+      </div>
+      <div id="configContent" style="display:none">
+
+        <!-- En-tête session + bouton Exécuter -->
+        <div class="cfg-header">
+          <div class="cfg-title" id="cfgTitle">—</div>
+          <button class="btn btn-primary" id="btnExecute" onclick="executeRun()">▶ Exécuter</button>
+        </div>
+
+        <div class="grid-2">
+          <!-- Keywords -->
+          <div class="card">
+            <div class="card-title">Mots-clés</div>
+            <div class="chips" id="keywordsChips"></div>
+            <div class="flex gap8 mt8">
+              <input type="text" id="newKeyword" placeholder="Ajouter un mot-clé…" onkeydown="if(event.key==='Enter')addKeyword()">
+              <button class="btn btn-ghost btn-sm" onclick="addKeyword()">＋</button>
+            </div>
+          </div>
+          <!-- Paramètres -->
+          <div class="card">
+            <div class="card-title">Paramètres</div>
+            <div class="field">
+              <label>Intervalle de collecte (min)</label>
+              <input type="number" id="cfgInterval" value="30" min="5">
+            </div>
+            <div class="field" style="display:flex;align-items:center;gap:10px">
+              <label style="margin:0">Active</label>
+              <input type="checkbox" id="cfgActive" style="width:auto">
+            </div>
+            <button class="btn btn-ghost btn-sm mt8" onclick="saveConfig()">💾 Sauvegarder</button>
+          </div>
+        </div>
+
+        <!-- Feeds -->
+        <div class="card">
+          <div class="card-title">Feeds RSS</div>
+          <div class="feed-list" id="feedList"></div>
+          <hr class="divider">
+          <div class="card-title" style="margin-bottom:10px">Sources suggérées</div>
+          <div id="suggestedFeeds" class="feed-list"></div>
+          <hr class="divider">
+          <div class="flex gap8 mt8">
+            <input type="text" id="newFeedName" placeholder="Nom du feed" style="flex:.4">
+            <input type="text" id="newFeedUrl" placeholder="URL RSS" style="flex:1">
+            <button class="btn btn-ghost btn-sm" onclick="addManualFeed()">＋ Ajouter</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── TAB 3 : Exécuter ──────────────────────────── -->
+    <div class="pane" id="tab-run">
+      <div id="runNoSession" class="empty-state">
+        <div class="icon">▶️</div>
+        Sélectionnez une session
+      </div>
+      <div id="runContent" style="display:none">
+        <div class="stats-bar">
+          <div class="stat"><div class="val" id="statCollected">—</div><div class="lbl">Collectés</div></div>
+          <div class="stat"><div class="val" id="statScored">—</div><div class="lbl">Scorés</div></div>
+          <div class="stat"><div class="val" id="statSaved">—</div><div class="lbl">Alertes</div></div>
+        </div>
+        <div class="card">
+          <div class="flex gap8" style="margin-bottom:12px;flex-wrap:wrap;align-items:center">
+            <button class="btn btn-primary" id="btnLaunch" onclick="launchRun()">▶ Lancer la collecte</button>
+            <button class="btn btn-danger" id="btnStop" onclick="stopRun()" disabled>■ Arrêter</button>
+            <button class="btn btn-success" id="btnViewResults" onclick="showTab('tab-results')" style="display:none">📊 Voir Résultats</button>
+            <span id="runStatus" class="text-muted" style="align-self:center"></span>
+          </div>
+          <div class="console" id="console"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB 4 : Résultats ─────────────────────────── -->
+    <div class="pane" id="tab-results">
+      <div id="resultsNoSession" class="empty-state">
+        <div class="icon">📊</div>
+        Sélectionnez une session
+      </div>
+      <div id="resultsContent" style="display:none">
+        <div class="filter-bar">
+          <label>Catégorie :</label>
+          <div class="chips" id="filterCategories"></div>
+          <label>Source :</label>
+          <div class="chips" id="filterSources"></div>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <button class="btn btn-ghost btn-sm" id="btnSort" onclick="toggleSort()" title="Tri">⬇ Criticité</button>
+            <button class="btn btn-ghost btn-sm" id="btnRescore" onclick="startRescore()">⬡ Scorer sélection</button>
+            <button class="btn btn-danger btn-sm" id="btnStopRescore" onclick="stopRescore()" disabled>■ Stop</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadAlerts()">↺ Rafraîchir</button>
+          </div>
+        </div>
+        <div id="alertsGrid" class="alerts-grid"></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────────────────────────────────────
+let sessions = [];
+let currentSession = null;
+let currentAlerts = [];
+let activeCategories = new Set();
+let activeSources = new Set();
+let selectedAlertIds = new Set();
+let runEventSource = null;
+let rescoreEventSource = null;
+let cityOptions = [];
+let countdownInterval = null;
+let sortMode = 'criticite'; // 'criticite' | 'date'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LocalStorage helpers pour last_run
+// ─────────────────────────────────────────────────────────────────────────────
+function setLastRun(sessionId) {
+  localStorage.setItem(`cw_last_run_${sessionId}`, new Date().toISOString());
+}
+
+function getLastRun(sessionId) {
+  return localStorage.getItem(`cw_last_run_${sessionId}`);
+}
+
+function formatLastRun(sessionId) {
+  const ts = getLastRun(sessionId);
+  if (!ts) return 'jamais';
+  const d = new Date(ts);
+  return d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) + ' · ' + d.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
+}
+
+function getCountdown(sessionId, intervalMin) {
+  const ts = getLastRun(sessionId);
+  if (!ts) return null;
+  const next = new Date(ts).getTime() + intervalMin * 60 * 1000;
+  const diff = Math.max(0, next - Date.now());
+  if (diff === 0) return 'maintenant';
+  const m = Math.floor(diff / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tabs
+// ─────────────────────────────────────────────────────────────────────────────
+function showTab(id) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const idx = ['tab-sessions','tab-config','tab-run','tab-results'].indexOf(id);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  if (id === 'tab-config') renderConfig();
+  if (id === 'tab-results') loadAlerts();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Toast
+// ─────────────────────────────────────────────────────────────────────────────
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// API helpers
+// ─────────────────────────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sessions
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadSessions() {
+  sessions = await api('GET', '/api/sessions');
+  renderSessionList();
+}
+
+function updateSessionDependentUI() {
+  const has = !!currentSession;
+  ['config','run','results'].forEach(k => {
+    document.getElementById(`${k}NoSession`).style.display = has ? 'none' : '';
+    document.getElementById(`${k}Content`).style.display = has ? '' : 'none';
+  });
+}
+
+function renderSessionList() {
+  const el = document.getElementById('sessionList');
+  if (!sessions.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📂</div>Aucune session</div>';
+    return;
+  }
+  el.innerHTML = sessions.map(s => {
+    const lastRun = formatLastRun(s.id);
+    const countdown = getCountdown(s.id, s.interval_minutes);
+    return `
+    <div class="session-item ${currentSession && currentSession.id === s.id ? 'selected' : ''}"
+         onclick="selectSession(${s.id})" id="sitem-${s.id}">
+      <div class="sdot ${s.active ? '' : 'inactive'}"></div>
+      <div style="flex:1;min-width:0">
+        <div class="sname">${esc(s.name)}</div>
+        <div class="scity">${esc(s.city)}${s.dept_code ? ' · ' + esc(s.dept_code) : ''} · ⏱ ${s.interval_minutes}min</div>
+        <div class="smeta">
+          <span>Dernier run : ${lastRun}</span>
+          ${countdown !== null ? `<span class="countdown-badge" id="cd-${s.id}">⏭ ${countdown}</span>` : ''}
+        </div>
+      </div>
+      <div class="sactions">
+        <button class="btn btn-ghost btn-sm" title="${s.active ? 'Pause' : 'Reprendre'}"
+          onclick="event.stopPropagation();togglePause(${s.id},${s.active})">${s.active ? '⏸' : '▶'}</button>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteSession(${s.id})">✕</button>
+      </div>
+    </div>
+    `;
+  }).join('');
+
+  startCountdowns();
+}
+
+function startCountdowns() {
+  if (countdownInterval) clearInterval(countdownInterval);
+  countdownInterval = setInterval(() => {
+    sessions.forEach(s => {
+      const el = document.getElementById(`cd-${s.id}`);
+      if (!el) return;
+      const cd = getCountdown(s.id, s.interval_minutes);
+      if (cd !== null) el.textContent = `⏭ ${cd}`;
+    });
+  }, 1000);
+}
+
+function selectSession(id) {
+  currentSession = sessions.find(s => s.id === id);
+  updateSessionDependentUI();
+  renderSessionList();
+  showTab('tab-config');
+}
+
+async function togglePause(id, currentlyActive) {
+  try {
+    const updated = await api('PATCH', `/api/sessions/${id}`, { active: !currentlyActive });
+    const idx = sessions.findIndex(s => s.id === id);
+    if (idx >= 0) sessions[idx] = updated;
+    if (currentSession && currentSession.id === id) currentSession = updated;
+    renderSessionList();
+    toast(updated.active ? 'Session reprise' : 'Session en pause');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function deleteSession(id) {
+  if (!confirm('Supprimer cette session et toutes ses alertes ?')) return;
+  await api('DELETE', `/api/sessions/${id}`);
+  if (currentSession && currentSession.id === id) {
+    currentSession = null;
+    updateSessionDependentUI();
+  }
+  toast('Session supprimée');
+  loadSessions();
+}
+
+// ── City lookup ──
+async function lookupCity() {
+  const postal = document.getElementById('newPostal').value.trim();
+  if (!postal) return;
+  try {
+    const data = await api('GET', `/api/lookup/city?postal=${encodeURIComponent(postal)}`);
+    cityOptions = data;
+    const sel = document.getElementById('newCitySelect');
+    sel.innerHTML = '<option value="">— Choisir —</option>';
+    data.forEach((c, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = `${c.nom} (${c.codeDepartement || ''})`;
+      sel.appendChild(opt);
+    });
+  } catch(e) { toast('Erreur lookup: ' + e.message, 'error'); }
+}
+
+function onCitySelected(idx) {
+  if (idx === '') return;
+  const c = cityOptions[parseInt(idx)];
+  if (!c) return;
+  document.getElementById('newName').value = c.nom.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+  document.getElementById('newDept').value = c.codeDepartement || '';
+}
+
+async function createSession() {
+  const name = document.getElementById('newName').value.trim();
+  const sel = document.getElementById('newCitySelect');
+  const idx = sel.value;
+  let city = '', dept_code = '';
+
+  if (idx !== '' && cityOptions[parseInt(idx)]) {
+    city = cityOptions[parseInt(idx)].nom;
+    dept_code = cityOptions[parseInt(idx)].codeDepartement || '';
+  } else {
+    toast('Sélectionnez une commune', 'error');
+    return;
+  }
+  if (!name) { toast('Nom requis', 'error'); return; }
+
+  const interval = parseInt(document.getElementById('newInterval').value) || 30;
+  try {
+    const s = await api('POST', '/api/sessions', { name, city, dept_code, interval_minutes: interval });
+    toast(`Session "${s.name}" créée`);
+    await loadSessions();
+    selectSession(s.id);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Config
+// ─────────────────────────────────────────────────────────────────────────────
+function renderConfig() {
+  if (!currentSession) return;
+  const s = currentSession;
+  document.getElementById('cfgTitle').textContent = s.name;
+  document.getElementById('cfgInterval').value = s.interval_minutes || 30;
+  document.getElementById('cfgActive').checked = s.active;
+  // Désactiver Exécuter si run en cours
+  document.getElementById('btnExecute').disabled = !!runEventSource;
+  renderKeywordChips(s.keywords || []);
+  renderFeedList(s.rss_feeds || []);
+  loadSuggestedFeeds();
+}
+
+function renderKeywordChips(kws) {
+  const el = document.getElementById('keywordsChips');
+  el.innerHTML = kws.map((k,i) => `
+    <span class="chip">${esc(k)} <span class="chip-remove" onclick="removeKeyword(${i})">×</span></span>
+  `).join('');
+}
+
+function addKeyword() {
+  const inp = document.getElementById('newKeyword');
+  const val = inp.value.trim();
+  if (!val || !currentSession) return;
+  currentSession.keywords = [...(currentSession.keywords || []), val];
+  inp.value = '';
+  renderKeywordChips(currentSession.keywords);
+  saveConfig(false);
+}
+
+function removeKeyword(i) {
+  currentSession.keywords.splice(i, 1);
+  renderKeywordChips(currentSession.keywords);
+  saveConfig(false);
+}
+
+function renderFeedList(feeds) {
+  const el = document.getElementById('feedList');
+  if (!feeds.length) { el.innerHTML = '<div class="text-muted">Aucun feed configuré</div>'; return; }
+  el.innerHTML = feeds.map((f, i) => `
+    <div class="feed-item">
+      <div>
+        <div class="fname">${esc(f.name || f.url)}</div>
+        <div class="feed-url">${esc(f.url)}</div>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="removeFeed(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function removeFeed(i) {
+  currentSession.rss_feeds.splice(i, 1);
+  renderFeedList(currentSession.rss_feeds);
+  saveConfig(false);
+}
+
+async function addManualFeed() {
+  const name = document.getElementById('newFeedName').value.trim();
+  const url = document.getElementById('newFeedUrl').value.trim();
+  if (!url) { toast('URL requise', 'error'); return; }
+  currentSession.rss_feeds = [...(currentSession.rss_feeds || []), { name: name || url, url }];
+  document.getElementById('newFeedName').value = '';
+  document.getElementById('newFeedUrl').value = '';
+  renderFeedList(currentSession.rss_feeds);
+  saveConfig(false);
+}
+
+async function loadSuggestedFeeds() {
+  if (!currentSession) return;
+  const el = document.getElementById('suggestedFeeds');
+  el.innerHTML = '<div class="text-muted">Chargement…</div>';
+  try {
+    const city = encodeURIComponent(currentSession.city);
+    const dept = encodeURIComponent(currentSession.dept_code || '');
+    const suggestions = await api('GET', `/api/suggest/feeds?city=${city}&dept=${dept}`);
+    el.innerHTML = '';
+    for (const feed of suggestions) {
+      const exists = (currentSession.rss_feeds || []).some(f => f.url === feed.url);
+      const row = document.createElement('div');
+      row.className = 'feed-item';
+      row.dataset.url = feed.url;
+      row.innerHTML = `
+        <div style="flex:1">
+          <div class="fname">${esc(feed.name)}</div>
+          <div class="feed-url">${esc(feed.url)}</div>
+        </div>
+        <span class="feed-status" id="fstatus-${btoa(feed.url).replace(/[^a-z0-9]/gi,'')}">⏳</span>
+        ${exists ? '<span class="tag">Déjà ajouté</span>' : `<button class="btn btn-ghost btn-sm" onclick="addSuggestedFeed('${esc(feed.name)}','${esc(feed.url)}',this)">＋ Ajouter</button>`}
+      `;
+      el.appendChild(row);
+      checkFeedLive(feed.url, `fstatus-${btoa(feed.url).replace(/[^a-z0-9]/gi,'')}`);
+    }
+  } catch(e) {
+    el.innerHTML = `<div class="text-muted">Erreur: ${esc(e.message)}</div>`;
+  }
+}
+
+async function checkFeedLive(url, elId) {
+  try {
+    const r = await api('GET', `/api/feeds/check?url=${encodeURIComponent(url)}`);
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (r.ok) {
+      el.className = 'feed-status ok';
+      el.textContent = `✓ ${r.count} articles`;
+    } else {
+      el.className = 'feed-status err';
+      el.textContent = '✗ Erreur';
+    }
+  } catch(e) {}
+}
+
+function addSuggestedFeed(name, url, btn) {
+  currentSession.rss_feeds = [...(currentSession.rss_feeds || []), { name, url }];
+  renderFeedList(currentSession.rss_feeds);
+  saveConfig(false);
+  btn.textContent = '✓ Ajouté';
+  btn.disabled = true;
+  toast(`Feed "${name}" ajouté`);
+}
+
+async function saveConfig(notify=true) {
+  if (!currentSession) return;
+  try {
+    const updated = await api('PATCH', `/api/sessions/${currentSession.id}`, {
+      keywords: currentSession.keywords,
+      rss_feeds: currentSession.rss_feeds,
+      interval_minutes: parseInt(document.getElementById('cfgInterval').value) || 30,
+      active: document.getElementById('cfgActive').checked,
+    });
+    currentSession = updated;
+    const idx = sessions.findIndex(s => s.id === updated.id);
+    if (idx >= 0) sessions[idx] = updated;
+    if (notify) toast('Configuration sauvegardée');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Run
+// ─────────────────────────────────────────────────────────────────────────────
+function logLine(text, cls='log') {
+  const el = document.getElementById('console');
+  const line = document.createElement('div');
+  line.className = cls;
+  const ts = new Date().toLocaleTimeString('fr-FR');
+  line.textContent = `[${ts}] ${text}`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function resetStats() {
+  ['statCollected','statScored','statSaved'].forEach(id => document.getElementById(id).textContent = '0');
+}
+
+// Exécuter depuis la page Config : navigation + lancement automatique
+function executeRun() {
+  showTab('tab-run');
+  // Petit délai pour que le pane soit visible avant le lancement
+  setTimeout(() => launchRun(), 100);
+}
+
+async function launchRun() {
+  if (!currentSession) return;
+  if (runEventSource) { runEventSource.close(); runEventSource = null; }
+  resetStats();
+  document.getElementById('console').innerHTML = '';
+  document.getElementById('btnLaunch').disabled = true;
+  document.getElementById('btnStop').disabled = false;
+  document.getElementById('btnViewResults').style.display = 'none';
+  document.getElementById('runStatus').textContent = '⏳ En cours…';
+  // Désactiver le bouton Exécuter de la config pendant le run
+  const btnExec = document.getElementById('btnExecute');
+  if (btnExec) btnExec.disabled = true;
+
+  runEventSource = new EventSource(`/api/sessions/${currentSession.id}/run/stream`);
+
+  runEventSource.addEventListener('log', e => logLine(e.data, 'log'));
+  runEventSource.addEventListener('error', e => { logLine(e.data || 'Erreur', 'error-line'); finishRun('error'); });
+  runEventSource.addEventListener('progress', e => {
+    logLine(e.data, 'progress-line');
+    const [k, v] = e.data.split(':');
+    if (k === 'collected') document.getElementById('statCollected').textContent = v;
+    if (k === 'scored') document.getElementById('statScored').textContent = v.split('/')[0];
+    if (k === 'saved') document.getElementById('statSaved').textContent = v;
+  });
+  runEventSource.addEventListener('alert', e => {
+    try {
+      const alert = JSON.parse(e.data);
+      logLine(`🔔 ${alert.title} (${Math.round((alert.criticite||0)*100)}%)`, 'alert-line');
+    } catch(err) {}
+  });
+  runEventSource.addEventListener('done', e => {
+    logLine('✅ Terminé : ' + e.data + ' alerte(s)', 'alert-line');
+    finishRun('done');
+  });
+  runEventSource.addEventListener('end', () => finishRun('done'));
+  runEventSource.onerror = () => { logLine('Connexion perdue', 'error-line'); finishRun('error'); };
+}
+
+function finishRun(status) {
+  if (runEventSource) { runEventSource.close(); runEventSource = null; }
+  document.getElementById('btnLaunch').disabled = false;
+  document.getElementById('btnStop').disabled = true;
+  document.getElementById('runStatus').textContent = status === 'done' ? '✅ Terminé' : '❌ Erreur';
+
+  // Réactiver le bouton Exécuter dans la config
+  const btnExec = document.getElementById('btnExecute');
+  if (btnExec) btnExec.disabled = false;
+
+  if (status === 'done') {
+    // Afficher le bouton Voir Résultats
+    document.getElementById('btnViewResults').style.display = 'inline-flex';
+    // Enregistrer le dernier run
+    if (currentSession) {
+      setLastRun(currentSession.id);
+      renderSessionList(); // met à jour le countdown
+    }
+  }
+}
+
+async function stopRun() {
+  if (!currentSession) return;
+  try {
+    await api('DELETE', `/api/sessions/${currentSession.id}/run`);
+    if (runEventSource) { runEventSource.close(); runEventSource = null; }
+    finishRun('done');
+    logLine('Collecte arrêtée manuellement.', 'progress-line');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Results
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  if (!currentSession) return;
+  try {
+    currentAlerts = await api('GET', `/api/sessions/${currentSession.id}/alerts`);
+    selectedAlertIds.clear();
+    renderFilterPills();
+    renderAlerts();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function renderFilterPills() {
+  const cats = [...new Set(currentAlerts.map(a => a.category).filter(Boolean))];
+  const srcs = [...new Set(currentAlerts.map(a => a.source_name).filter(Boolean))];
+
+  const catEl = document.getElementById('filterCategories');
+  catEl.innerHTML = cats.map(c => `
+    <span class="chip chip-filter ${activeCategories.has(c)?'active':''}" onclick="toggleFilter('cat',${JSON.stringify(c)})">${esc(c)}</span>
+  `).join('');
+
+  const srcEl = document.getElementById('filterSources');
+  srcEl.innerHTML = srcs.map(s => `
+    <span class="chip chip-filter ${activeSources.has(s)?'active':''}" onclick="toggleFilter('src',${JSON.stringify(s)})">${esc(s)}</span>
+  `).join('');
+}
+
+function toggleFilter(type, val) {
+  if (type === 'cat') {
+    if (activeCategories.has(val)) activeCategories.delete(val); else activeCategories.add(val);
+  } else {
+    if (activeSources.has(val)) activeSources.delete(val); else activeSources.add(val);
+  }
+  renderFilterPills();
+  renderAlerts();
+}
+
+function toggleSort() {
+  sortMode = sortMode === 'criticite' ? 'date' : 'criticite';
+  const btn = document.getElementById('btnSort');
+  btn.textContent = sortMode === 'criticite' ? '⬇ Criticité' : '🕐 Date';
+  renderAlerts();
+}
+
+function filteredAlerts() {
+  const list = currentAlerts.filter(a => {
+    if (activeCategories.size && !activeCategories.has(a.category)) return false;
+    if (activeSources.size && !activeSources.has(a.source_name)) return false;
+    return true;
+  });
+  if (sortMode === 'date') {
+    list.sort((a, b) => {
+      const da = a.published_at ? new Date(a.published_at) : new Date(0);
+      const db = b.published_at ? new Date(b.published_at) : new Date(0);
+      return db - da;
+    });
+  }
+  // criticite: déjà triée par l'API (desc)
+  return list;
+}
+
+function criticiteClass(v) {
+  if (!v && v !== 0) return 'green';
+  if (v >= 0.65) return 'red';
+  if (v >= 0.40) return 'orange';
+  return 'green';
+}
+
+function renderAlerts() {
+  const el = document.getElementById('alertsGrid');
+  const alerts = filteredAlerts();
+  if (!alerts.length) {
+    el.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">📭</div>Aucune alerte</div>';
+    return;
+  }
+
+  const PILIERS = ['urgence','politique','financier','citoyen','juridique'];
+
+  el.innerHTML = alerts.map(a => {
+    const pct = Math.round((a.criticite || 0) * 100);
+    const cls = criticiteClass(a.criticite);
+    const scores = a.scores_5d || {};
+    const isSelected = selectedAlertIds.has(a.id);
+    const scoredBadge = a.scored_by === 'fallback'
+      ? '<span class="badge-scored badge-fallback">fallback</span>'
+      : a.scored_by === 'claude' ? '<span class="badge-scored">claude</span>' : '';
+
+    return `
+    <div class="alert-card ${isSelected ? 'selected' : ''}" id="card-${a.id}" style="border:2px solid ${isSelected?'var(--accent)':'transparent'}">
+      <div class="alert-header">
+        <label style="cursor:pointer" title="Sélectionner pour rescorer">
+          <input type="checkbox" style="display:none" ${isSelected?'checked':''} onchange="toggleAlertSelect('${a.id}',this.checked)">
+          <div class="badge-criticite ${cls}">${pct}%</div>
+        </label>
+        <div class="alert-title">
+          ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}
+        </div>
+        <button class="btn btn-danger btn-sm" style="flex-shrink:0" onclick="deleteAlert('${a.id}')">✕</button>
+      </div>
+      ${a.summary ? `<div class="alert-summary">${esc(a.summary)}</div>` : ''}
+      <div class="scores-5d">
+        ${PILIERS.map(p => {
+          const v = scores[p] || 0;
+          const pct = Math.round(v * 100);
+          const cls = v >= 0.65 ? 'sc-red' : v >= 0.45 ? 'sc-orange' : v >= 0.25 ? 'sc-yellow' : 'sc-muted';
+          const abbr = {urgence:'URG',politique:'POL',financier:'FIN',citoyen:'CIT',juridique:'JUR'}[p] || p.slice(0,3).toUpperCase();
+          return `<div class="score-pill"><span class="slabel">${abbr}</span><span class="sval ${cls}">${pct}</span></div>`;
+        }).join('')}
+      </div>
+      <div class="alert-meta">
+        ${a.category ? `<span class="tag category">${esc(a.category)}</span>` : ''}
+        ${a.source_name ? `<span class="tag">${esc(a.source_name)}</span>` : ''}
+        ${a.published_at ? `<span class="tag">${new Date(a.published_at).toLocaleDateString('fr-FR')}</span>` : ''}
+        ${scoredBadge}
+      </div>
+      ${a.justification ? `<div class="alert-justification">${esc(a.justification)}</div>` : ''}
+    </div>
+    `;
+  }).join('');
+}
+
+function toggleAlertSelect(id, checked) {
+  if (checked) selectedAlertIds.add(id); else selectedAlertIds.delete(id);
+  const card = document.getElementById(`card-${id}`);
+  if (card) card.style.border = `2px solid ${checked ? 'var(--accent)' : 'transparent'}`;
+  document.getElementById('btnRescore').textContent = `⬡ Scorer sélection (${selectedAlertIds.size})`;
+}
+
+async function deleteAlert(id) {
+  if (!currentSession) return;
+  try {
+    await api('DELETE', `/api/sessions/${currentSession.id}/alerts/${id}`);
+    currentAlerts = currentAlerts.filter(a => a.id !== id);
+    selectedAlertIds.delete(id);
+    renderFilterPills();
+    renderAlerts();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function startRescore() {
+  if (!currentSession) return;
+  const ids = selectedAlertIds.size > 0 ? [...selectedAlertIds] : currentAlerts.map(a => a.id);
+  if (!ids.length) { toast('Aucune alerte à rescorer', 'error'); return; }
+
+  if (rescoreEventSource) { rescoreEventSource.close(); rescoreEventSource = null; }
+
+  document.getElementById('btnRescore').disabled = true;
+  document.getElementById('btnStopRescore').disabled = false;
+
+  const body = JSON.stringify({ ids });
+  const url = `/api/sessions/${currentSession.id}/alerts/rescore`;
+
+  const resp = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body });
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+
+  async function readStream() {
+    while(true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6);
+          try {
+            const alert = JSON.parse(data);
+            if (alert.id) {
+              const idx = currentAlerts.findIndex(a => a.id === alert.id);
+              if (idx >= 0) currentAlerts[idx] = alert;
+              renderAlerts();
+            }
+          } catch(e) {}
+        }
+        if (line.startsWith('event: end') || line.startsWith('event: done')) {
+          finishRescore();
+          toast('Rescore terminé');
+          return;
+        }
+      }
+    }
+    finishRescore();
+  }
+
+  readStream().catch(e => { toast('Erreur rescore: ' + e.message, 'error'); finishRescore(); });
+}
+
+function finishRescore() {
+  document.getElementById('btnRescore').disabled = false;
+  document.getElementById('btnStopRescore').disabled = true;
+  document.getElementById('btnRescore').textContent = '⬡ Scorer sélection';
+}
+
+async function stopRescore() {
+  if (!currentSession) return;
+  await api('DELETE', `/api/sessions/${currentSession.id}/alerts/rescore`);
+  finishRescore();
+  toast('Rescore arrêté');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Utils
+// ─────────────────────────────────────────────────────────────────────────────
+function esc(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────────────────────────────────────
+loadSessions();
+</script>
+</body>
+</html>
